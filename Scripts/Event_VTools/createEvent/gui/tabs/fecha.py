@@ -15,7 +15,7 @@ class FechaTabMixin:
 
         ttk.Label(
             parent,
-            text="Selecciona la fecha con el calendario y la hora con las listas desplegables.\n"
+            text="Selecciona día, mes, año y hora con las listas desplegables.\n"
                  "Esto evita errores de formato: vTools requiere exactamente 'DD Mon YYYY hh:mm AM/PM'.",
             foreground="#555555",
             justify="left",

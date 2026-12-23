@@ -1,10 +1,12 @@
-"""Sincroniza el formulario con el evento seleccionado."""
+"""Formulario <-> evento: cargar, leer, detectar cambios sin guardar y validar."""
 
 from __future__ import annotations
 
 import tkinter as tk
+from datetime import date
 
-from ..data.EventsVtools import events
+from .. import automation as event_filler
+from .constants import EVENT_CATEGORIES
 from .helpers import _unwrap_html, _wrap_html
 
 
@@ -16,16 +18,30 @@ class EventBindingMixin:
         widget.insert("1.0", _unwrap_html(value))
         widget.config(state=prev_state)
 
-    def _on_event_selected(self, _evt=None):
-        idx = self.event_combo.current()
-        if idx < 0:
-            return
-        event = events[idx]
+    def _blank_event(self) -> dict:
+        today = date.today()
+        day = f"{today.day:02d} {event_filler.MONTHS_EN[today.month - 1]} {today.year}"
+        return {
+            "title": "",
+            "category": "",
+            "start_time": f"{day} 09:00 AM",
+            "end_time": f"{day} 11:00 AM",
+            "timezone": "America/Mexico_City",
+            "description": "", "header": "", "footer": "", "agenda": "",
+            "keywords": "", "survey_url": "",
+            "cohosts": [],
+            "location": {"type": "physical", "country": "Mexico"},
+        }
 
-        self.title_var.set(event["title"])
-        self.start_picker.set_from_string(event["start_time"])
-        self.end_picker.set_from_string(event["end_time"])
+    def _populate_form(self, event: dict) -> None:
+        """Vuelca `event` en el formulario y lo toma como punto de partida (sin cambios)."""
+        self.title_var.set(event.get("title", ""))
+        self.start_picker.set_from_string(event.get("start_time", ""))
+        self.end_picker.set_from_string(event.get("end_time", ""))
         self.timezone_var.set(event.get("timezone", "America/Mexico_City"))
+
+        self.category_var.set(event.get("category", ""))
+        self._update_subcategory_options(selected=event.get("subcategory", ""))
 
         self._set_text(self.description_text, event.get("description", ""))
         self._set_text(self.header_text, event.get("header", ""))
@@ -48,15 +64,33 @@ class EventBindingMixin:
         self._update_location_visibility()
 
         self._load_cohosts(event.get("cohosts", []))
+        self._mark_clean(event)
+
+    def _mark_clean(self, event: dict) -> None:
+        """`event` pasa a ser el evento en edición; lo que muestre el formulario ahora no cuenta como cambio."""
+        self._base_event_data = dict(event)
+        self._selected_name = event.get("name")  # None = evento nuevo sin guardar
+        self._baseline = self._current_event()
+
+    def _is_dirty(self) -> bool:
+        return self._current_event() != self._baseline
 
     def _current_event(self) -> dict:
-        idx = self.event_combo.current()
-        base = dict(events[idx])
+        # La base conserva lo que el formulario no edita (speakers, asistencia, etc.).
+        base = dict(self._base_event_data)
+        base.pop("name", None)  # el nombre es solo de la lista; no viaja a la automatización
 
         base["title"] = self.title_var.get().strip()
         base["start_time"] = self.start_picker.get_vtools_string()
         base["end_time"] = self.end_picker.get_vtools_string()
         base["timezone"] = self.timezone_var.get().strip()
+
+        base["category"] = self.category_var.get().strip()
+        subcategory = self.subcategory_var.get().strip()
+        if subcategory:
+            base["subcategory"] = subcategory
+        else:
+            base.pop("subcategory", None)
 
         base["description"] = _wrap_html(self.description_text.get("1.0", "end-1c"))
         base["header"] = _wrap_html(self.header_text.get("1.0", "end-1c"))
@@ -92,3 +126,17 @@ class EventBindingMixin:
             )
         ]
         return base
+
+    def _validate_event_fields(self, event: dict) -> str | None:
+        """Mensaje de error si falta algo que vTools exige; None si todo está en orden."""
+        if not event.get("title"):
+            return "El evento necesita un título (pestaña «Contenido»)."
+        category = event.get("category", "")
+        if not category:
+            return "Selecciona una categoría (pestaña «Categoría»)."
+        if category not in EVENT_CATEGORIES:
+            return f"«{category}» no es una categoría válida de vTools."
+        subcategory = event.get("subcategory")
+        if subcategory and subcategory not in EVENT_CATEGORIES[category]:
+            return f"«{subcategory}» no es una subcategoría válida de «{category}»."
+        return None

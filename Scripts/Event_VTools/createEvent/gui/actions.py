@@ -38,6 +38,14 @@ class ActionsMixin:
             messagebox.showerror("Fecha inválida", str(exc))
             return
 
+        problem = self._validate_event_fields(event)
+        if problem:
+            messagebox.showerror("Datos incompletos", problem)
+            return
+
+        if not self._confirm_unsaved("ejecutar", "ejecutar sin guardar"):
+            return
+
         launch_chrome = self.launch_chrome_var.get()
         username = self.username_var.get().strip()
         password = self.password_var.get()
