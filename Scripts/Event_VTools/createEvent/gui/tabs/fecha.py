@@ -15,8 +15,9 @@ class FechaTabMixin:
 
         ttk.Label(
             parent,
-            text="Selecciona día, mes, año y hora con las listas desplegables.\n"
-                 "Esto evita errores de formato: vTools requiere exactamente 'DD Mon YYYY hh:mm AM/PM'.",
+            text="Selecciona día, mes, año y hora (24 h) con las listas desplegables, o teclea sobre ellas:\n"
+                 "2 salta al día 02, N al mes Noviembre, 23 a la hora 23. La app convierte la hora al\n"
+                 "formato que exige vTools ('DD Mon YYYY hh:mm AM/PM'), así que no hay errores de formato.",
             foreground="#555555",
             justify="left",
         ).grid(row=0, column=0, columnspan=2, sticky="w", **pad)

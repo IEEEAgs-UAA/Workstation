@@ -66,6 +66,12 @@ class ActionsMixin:
         )
         self.worker_thread.start()
 
+    def _on_run_shortcut(self):
+        """Ctrl+Enter: igual que «Ejecutar», pero sin lanzar otra ejecución si ya hay una en curso."""
+        if str(self.run_btn.cget("state")) == "disabled":
+            return
+        self._on_run_clicked()
+
     def _run_worker(self, event: dict, launch_chrome: bool, username: str, password: str):
         try:
             self._log("=== Iniciando automatización ===")

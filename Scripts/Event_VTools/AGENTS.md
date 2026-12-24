@@ -42,7 +42,10 @@ Event_VTools/
         ├── event_actions.py    # lista de eventos: nuevo, guardar, guardar como, eliminar
         ├── events_store.py     # persistencia en events.json
         ├── credentials.py      # contraseña en el llavero del sistema (keyring)
-        ├── datetime_picker.py, helpers.py, constants.py
+        ├── datetime_picker.py  # día/mes/año + hora 24 h (convierte a AM/PM para vTools)
+        ├── typeahead.py        # teclear sobre listas de solo lectura (2 -> día 02, N -> Noviembre)
+        ├── shortcuts.py        # atajos de edición (por clase de widget) y Ctrl+Enter
+        ├── helpers.py, constants.py
         └── tabs/               # general, fecha, ubicacion, chrome, cohosts, categoria
 ```
 
@@ -86,12 +89,16 @@ pyinstaller --onefile --windowed --name IEEE_vTools_Filler \
 El formato exacto es `DD Mon YYYY hh:mm AM/PM` (p. ej. `09 Jul 2026 02:03 PM`), con meses
 **en inglés** tomados de la tabla fija `MONTHS_EN` (no usar `strftime("%b")`: depende del idioma del SO).
 `DateTimePicker` solo ofrece listas desplegables de solo lectura; no introducir texto libre.
+La interfaz muestra la hora en **24 h**, pero `get_vtools_string()` la convierte a `hh:mm AM/PM` (0 -> 12 AM, 12 -> 12 PM) y `set_from_string()` hace el camino inverso. Los eventos guardados en `events.json` conservan el formato de vTools (AM/PM): no migrarlos a 24 h.
+Las listas aceptan teclado vía `TypeAhead` (modos `number`, `text`, `prefix`); si se agrega otra lista de fecha/hora, enlazarle su `TypeAhead`.
 `validate_event_dates` se ejecuta antes de tocar el navegador.
 
 **Categorías.** La automatización selecciona con `select_option(label=...)`, es decir, por **texto exacto**.
 La lista oficial vive en `gui/constants.py::EVENT_CATEGORIES` (confirmada contra el endpoint público
 `events.vtools.ieee.org/RST/events/api/public/v8/categories/list`). `Technical` no tiene subcategorías;
 `Nontechnical` va sin guion. No renombrar ni "arreglar" estos textos.
+
+**Teclado.** Los atajos de edición (Ctrl+A, Ctrl+Supr, Ctrl+Retroceso, Ctrl+←/→, Ctrl+Shift+←/→) se registran **por clase** (`Text`, `Entry`, `TEntry`, `TCombobox`) con `bind_class` en `shortcuts.install_text_shortcuts`, no en cada widget: valen para campos futuros sin tocar las pestañas. Tk da prioridad a sus eventos virtuales (`<<NextWord>>`, `<<SelectNextWord>>`...) sobre la combinación física, por eso se reemplazan ambos. Los manejadores no modifican widgets deshabilitados ni de solo lectura. Ctrl+Enter (`install_run_shortcut`) llama a `_on_run_shortcut`, que ignora la pulsación si el botón «Ejecutar» está deshabilitado (ya hay una ejecución en curso); en `Text` hay que interceptarlo en la clase porque `<Return>` insertaría un salto de línea.
 
 **Concurrencia.** La automatización corre en un hilo aparte. Desde ese hilo solo se puede llamar a
 `self._log` (encola) y programar cambios de UI con `self.after(0, ...)`. Nunca tocar widgets directamente.
@@ -140,6 +147,7 @@ No hay suite formal en el repo. Lo que se ha usado para validar:
 - `messagebox` y `simpledialog` se parchean con `unittest.mock.patch("tkinter.messagebox.askyesnocancel", ...)`;
   `threading.Thread` se parchea para no lanzar la automatización real.
 - `keyring` se prueba con un backend en memoria (`KeyringBackend` propio).
+- Teclado real: `widget.focus_force()` + `widget.event_generate("<Control-Delete>")`. El widget debe estar visible (seleccionar su pestaña del `Notebook` antes) o no recibe eventos.
 - Comprobaciones útiles: formato de fecha de salida, ida y vuelta formulario <-> evento, que lo
   descartado no se guarde, y que un JSON dañado no se sobrescriba.
 
@@ -150,9 +158,8 @@ No se puede probar el llenado real sin credenciales de IEEE: revisar siempre el 
 1. ~~Menú de mes, contraseñas locales, botón de ojo, plantillas / eventos en JSON, categorías~~ (hecho).
 2. Migrar la interfaz a **CustomTkinter** (primero sin cambiar el comportamiento; el botón de ojo dibuja
    sus iconos como imagen y habrá que adaptarlo).
-3. Atajos de teclado en campos de texto: Ctrl+Supr borra palabra, Ctrl+A selecciona todo,
-   Ctrl+Shift+flechas extiende la selección. Hacerlo **después** de migrar, porque CustomTkinter
-   envuelve los widgets de texto.
+3. ~~Atajos de teclado, Ctrl+Enter, hora en 24 h y teclear en las listas de fecha~~ (hecho, en Tkinter).
+   Al migrar a CustomTkinter hay que revisar que `bind_class` siga alcanzando a los widgets: `CTkEntry` y `CTkTextbox` envuelven un `Entry`/`Text` interno y los eventos de teclado llegan a ese widget.
 4. Más adelante: lista de co-hosts frecuentes (p. ej. Young Professionals), actualizar categorías desde el
    endpoint público, edición de speakers.
 

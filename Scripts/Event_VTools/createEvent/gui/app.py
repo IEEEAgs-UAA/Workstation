@@ -18,6 +18,7 @@ from .constants import APP_TITLE
 from .event_actions import EventsMixin
 from .event_binding import EventBindingMixin
 from .helpers import _env_file_path
+from .shortcuts import install_run_shortcut, install_text_shortcuts
 from .tabs.categoria import CategoriaTabMixin
 from .tabs.chrome import ChromeTabMixin
 from .tabs.cohosts import CohostsTabMixin
@@ -112,6 +113,9 @@ class App(
         self.log_widget.pack(fill="both", expand=True, padx=4, pady=4)
 
         self._select_initial_event()
+
+        install_text_shortcuts(self)
+        install_run_shortcut(self, self._on_run_shortcut)
         self.protocol("WM_DELETE_WINDOW", self._on_window_close)
 
 
